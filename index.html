@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Inside the Mind of Joe Goldberg — 2D Brain </title>
+<style>
+  :root{
+    --bg1:#050202; --bg2:#0b0000; --accent:#b30000; --muted:#121212; --ink:#eee;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg1),var(--bg2));color:var(--ink);
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;}
+  .wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:28px;box-sizing:border-box}
+  .book{
+    width:920px; max-width:calc(100% - 48px); height:600px; position:relative;
+    background:linear-gradient(180deg,#0b0202,#140202);
+    border-radius:12px; box-shadow:0 30px 80px rgba(0,0,0,.8);
+    border:2px solid rgba(179,0,0,.14); overflow:hidden;
+    display:grid; grid-template-columns: 1fr 400px;
+  }
+  .pages{ padding:32px; position:relative; overflow:hidden }
+  .page{ position:absolute; inset:32px; background:linear-gradient(180deg,#100606,#120202);
+         border-radius:10px; padding:28px; box-shadow:0 10px 30px rgba(0,0,0,.7); display:none }
+  .page.active{ display:block }
+  h1{ color:var(--accent); font-size:5.7em; margin:0 0 20px 0; text-align:center }
+  h2{ color:var(--accent); margin:0 0 10px 0; font-size:1.4em }
+  .page p{ color:#ddd; line-height:1.55; margin:8px 0 }
+  .side{ padding:24px; border-left:1px solid rgba(255,255,255,.06);
+         background:linear-gradient(180deg,rgba(0,0,0,.3),rgba(0,0,0,.15)) }
+  .nav{ display:flex; gap:12px; justify-content:center; margin-bottom:18px }
+  .navbtn{ background:var(--accent); color:#fff; border:none; padding:10px 14px; border-radius:8px;
+           cursor:pointer; font-weight:600; box-shadow:0 6px 18px rgba(179,0,0,.18) }
+  .progress{ text-align:center; color:rgba(255,255,255,.7) }
+  .hint{ margin-top:12px; font-size:14px; color:#ddd; background:rgba(255,255,255,.03); padding:10px; border-radius:8px }
+  .key{ display:inline-block; background:transparent; color:transparent; padding:2px 4px; border-radius:4px; cursor:pointer }
+  .page .content:hover .key{ color:var(--accent) }
+
+  /* Glass modal */
+  .modal{ position:fixed; inset:0; display:none; align-items:center; justify-content:center; z-index:50;
+          backdrop-filter: blur(6px) saturate(120%); }
+  .modal.show{ display:flex }
+  .glass{ width:min(1200px,96%); height:min(760px,92%); display:grid; grid-template-columns: 1fr 360px;
+          background:linear-gradient(180deg,rgba(8,0,0,.6),rgba(0,0,0,.5));
+          border:1px solid rgba(255,255,255,.06); border-radius:12px; overflow:hidden; box-shadow:0 30px 90px rgba(0,0,0,.8) }
+  .close{ position:absolute; right:26px; top:24px; background:transparent; color:#fff; border:1px solid rgba(255,255,255,.1);
+          padding:8px 10px; border-radius:8px; cursor:pointer }
+  .canvasPane{ background:linear-gradient(180deg,#120000,#070000); display:flex; align-items:center; justify-content:center; }
+  .info{ padding:18px; color:#eee; background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,.15));
+         border-left:1px solid rgba(255,255,255,.06) }
+  .info h3{ color:var(--accent); margin:0 0 8px 0 }
+  .detail{ color:#ddd; font-size:14px; line-height:1.5; }
+  .legend{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px }
+  .legend span{ background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06); padding:6px 8px; border-radius:6px; font-size:13px }
+  /* SVG region styles */
+  .region{ opacity:.85; transition: transform .15s ease, opacity .15s ease, filter .15s ease }
+  .region:hover{ opacity:1; filter:brightness(1.15) drop-shadow(0 0 4px rgba(255,0,0,.3)) }
+  .region.active{ filter:brightness(1.25) drop-shadow(0 0 8px rgba(255,0,0,.6)) }
+  .label{ fill:#eee; font: 600 12px/1 Arial, sans-serif; paint-order: stroke; stroke:#000; stroke-width:.8px }
+  @media (max-width:980px){
+    .book{ grid-template-columns:1fr; height:82vh }
+    .side{ border-left:none; border-top:1px solid rgba(255,255,255,.06) }
+    .glass{ grid-template-columns: 1fr }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="book" role="application" aria-label="Joe Goldberg pseudo brain book">
+
+    <div class="pages">
+      <!-- COVER (no description) -->
+      <article class="page active" id="page0" tabindex="0">
+        <div class="content"><h1>Inside the Mind of Joe Goldberg</h1></div>
+      </article>
+
+      <!-- DETAIL PAGES (one per element) -->
+      <article class="page" id="page1" tabindex="0">
+        <div class="content">
+          <h2>Amygdala</h2>
+          <p>The amygdala is a pair of small, almond-shaped structures buried deep within the temporal lobes. Its main role is to process fear, anger, and threat perception, triggering the body’s “fight-or-flight” response. In Joe Goldberg’s case, his amygdala appears hyperactive, making him hypersensitive to even the smallest perceived rejection or betrayal. This exaggerated response drives his possessive jealousy and explains why seemingly minor slights escalate into dangerous, impulsive acts of violence. Joe doesn’t just feel slighted—he feels endangered, and that distortion feeds his controlling, destructive patterns.</p>
+        </div>
+      </article>
+
+      <article class="page" id="page2" tabindex="0">
+        <div class="content">
+          <h2>Prefrontal Cortex</h2>
+          <p>The prefrontal cortex, at the very front of the brain, governs executive functions like planning, impulse control, and moral reasoning. In healthy functioning, it balances emotion with logic, weighing long-term outcomes before acting. For Joe, this area is underdeveloped or suppressed, meaning he prioritizes immediate gratification and short-term plans over rational consequences. He is capable of strategy and deception, but his decisions are shortsighted and reckless. His prefrontal weakness explains how he can justify murder as “love” while ignoring the inevitable fallout, showing a chilling disconnect between cognition and morality.</p>
+        </div>
+      </article>
+
+      <article class="page" id="page3" tabindex="0">
+        <div class="content">
+          <h2>Hippocampus</h2>
+          <p>The hippocampus, located in the medial temporal lobe, is critical for memory formation and contextual learning. Joe demonstrates an uncanny ability to remember details—routines, habits, addresses—that he later uses to manipulate and control others. This obsessive recall ties into his stalking behaviors: he stores every detail of his target’s life and replays it to reinforce his fantasies. A hyperactive hippocampus feeds this compulsive cataloging, enabling him to maintain an illusion of intimacy by knowing things about people they never freely shared. For Joe, memory is not just recollection; it is a weapon.</p>
+        </div>
+      </article>
+
+      <article class="page" id="page4" tabindex="0">
+        <div class="content">
+          <h2>Nucleus Accumbens</h2>
+          <p>The nucleus accumbens sits in the brain’s reward circuitry, closely tied to dopamine release and reinforcement learning. It lights up when we anticipate or receive rewards. Joe’s nucleus accumbens seems to be overactive, making his pursuit of “love” feel like an addictive high. Small validations—a smile, a message—release enough dopamine to reinforce his stalking cycle. Like a gambler addicted to the next win, Joe is hooked on the chase and the illusion of connection. This overactive reward system explains why he cannot simply walk away; the neurological craving pulls him back every time.</p>
+        </div>
+      </article>
+
+      <article class="page" id="page5" tabindex="0">
+        <div class="content">
+          <h2>Temporal Lobe</h2>
+          <p>The temporal lobes are responsible for language, auditory processing, and aspects of social cognition. Joe’s inner narration and his ability to spin persuasive stories suggest an over-reliance on these areas. His temporal lobe allows him to craft rationalizations and manipulate others with seemingly logical arguments. When he narrates his perspective, it feels reasonable—even sympathetic—because his brain excels at weaving coherent, emotionally charged language. However, this strength also enables his delusions, as he uses words to construct false moral frameworks that justify stalking and violence.</p>
+        </div>
+      </article>
+
+      <article class="page" id="page6" tabindex="0">
+        <div class="content">
+          <h2>Hypothalamus</h2>
+          <p>The hypothalamus is a small but vital regulator of primal drives—hunger, sex, stress, and survival instincts. In Joe, it appears overstimulated, making his urges bleed into obsession. He does not merely desire a partner; he feels biologically compelled to possess one, as though his survival depends on it. This physiological drive fuels the desperation in his relationships. His fixation on love and sex is less about intimacy and more about satisfying a primal compulsion that his hypothalamus refuses to quiet. For Joe, the fantasy of love becomes as necessary as food or shelter.</p>
+        </div>
+      </article>
+
+      <article class="page" id="page7" tabindex="0">
+        <div class="content">
+          <h2>Cingulate Cortex</h2>
+          <p>The cingulate cortex connects emotional awareness with empathy and guilt. In Joe, this region seems diminished, leaving him selectively empathetic. He can weep for the partner he idolizes, but he feels little remorse for hurting those he deems obstacles. This selective empathy enables him to view his violence not as cruelty, but as sacrifice for a “greater good.” A weakened cingulate cortex explains Joe’s capacity to rationalize harm while convincing himself he is a good person at heart. It is not that he lacks empathy entirely—it is that he reserves it only for the object of his obsession.</p>
+          <p>Find the <span class="key" id="hiddenKey" role="button" tabindex="0">key</span> to open the model.</p>
+        </div>
+      </article>
+    </div>
+
+    <aside class="side">
+      <div class="nav">
+        <button class="navbtn" id="prevBtn">◀ Prev</button>
+        <button class="navbtn" id="nextBtn">Next ▶</button>
+      </div>
+      <div class="progress" id="progress">Page 1 / 8</div>
+      <div class="hint"> Click the hidden word on the last page to open the brain diagram.</div>
+    </aside>
+
+  </div>
+</div>
+
+<!-- GLASS BOX: LABELED BRAIN (SVG) -->
+<div class="modal" id="modal" aria-hidden="true" role="dialog" aria-label="2D brain modal">
+  <div class="glass" role="document">
+    <button class="close" id="closeModal">Close ✖</button>
+    <div class="canvasPane">
+     <!-- Responsive SVG brain -->
+<svg id="brainSVG" viewBox="0 0 800 520" width="100%" height="100%" aria-label="Labeled 2D brain">
+  <!-- Brain silhouette background -->
+  <defs>
+    <radialGradient id="gBrain" cx="40%" cy="45%" r="70%">
+      <stop offset="0%" stop-color="#300000"/>
+      <stop offset="100%" stop-color="#0b0000"/>
+    </radialGradient>
+    <filter id="softShadow" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#000" flood-opacity=".6"/>
+    </filter>
+  </defs>
+  <ellipse cx="400" cy="260" rx="310" ry="210" fill="url(#gBrain)" filter="url(#softShadow)" opacity=".55"/>
+
+  <!-- Proper brain outline -->
+  <path d="M220,260
+           C220,150 340,90 430,120
+           C520,90 600,170 600,260
+           C600,350 520,430 430,400
+           C340,430 220,370 220,260 Z"
+        fill="none" stroke="#aaa" stroke-width="3" opacity="0.8"/>
+  <line x1="400" y1="130" x2="400" y2="390" stroke="#666" stroke-dasharray="6,4" opacity="0.6"/>
+
+  <!-- Regions (simple shapes) -->
+  <circle class="region" id="Amygdala" cx="300" cy="310" r="28" fill="#b30000"/>
+  <ellipse class="region" id="Prefrontal Cortex" cx="520" cy="170" rx="70" ry="38" fill="#2b4cff"/>
+  <ellipse class="region" id="Hippocampus" cx="340" cy="210" rx="60" ry="30" fill="#ffd166"/>
+  <circle class="region" id="Nucleus Accumbens" cx="420" cy="270" r="24" fill="#ff79b4"/>
+  <ellipse class="region" id="Temporal Lobe" cx="500" cy="300" rx="60" ry="32" fill="#ff8c42"/>
+  <circle class="region" id="Hypothalamus" cx="410" cy="320" r="22" fill="#ff4d4d"/>
+  <ellipse class="region" id="Cingulate Cortex" cx="380" cy="160" rx="70" ry="26" fill="#7a7a7a"/>
+
+  <!-- Leader lines + labels -->
+  <g id="labels" font-family="Arial, sans-serif">
+    <line x1="300" y1="310" x2="210" y2="350" stroke="#b30000" stroke-width="2" />
+    <text class="label" x="170" y="355">Amygdala</text>
+
+    <line x1="520" y1="170" x2="640" y2="150" stroke="#2b4cff" stroke-width="2" />
+    <text class="label" x="650" y="150">Prefrontal Cortex</text>
+
+    <line x1="340" y1="210" x2="210" y2="210" stroke="#ffd166" stroke-width="2" />
+    <text class="label" x="110" y="214">Hippocampus</text>
+
+    <line x1="420" y1="270" x2="560" y2="250" stroke="#ff79b4" stroke-width="2" />
+    <text class="label" x="570" y="252">Nucleus Accumbens</text>
+
+    <line x1="500" y1="300" x2="640" y2="320" stroke="#ff8c42" stroke-width="2" />
+    <text class="label" x="650" y="324">Temporal Lobe</text>
+
+    <line x1="410" y1="320" x2="300" y2="430" stroke="#ff4d4d" stroke-width="2" />
+    <text class="label" x="220" y="435">Hypothalamus</text>
+
+    <line x1="380" y1="160" x2="260" y2="120" stroke="#7a7a7a" stroke-width="2" />
+    <text class="label" x="150" y="120">Cingulate Cortex</text>
+  </g>
+</svg>
+
+    </div>
+    <div class="info">
+      <h3>Joe Goldberg — Brain Model </h3>
+      <div class="detail" id="detailBox">Click a colored region to highlight it and see the explanation here.</div>
+      <div class="legend">
+  <!-- Color key -->
+  <span>🔴 Dark Red = Amygdala</span>
+  <span>🟡 Gold = Hippocampus</span>
+  <span>🔵 Blue = Prefrontal</span>
+  <span>💗 Pink = Nucleus Accumbens</span>
+  <span>🟠 Orange = Temporal Lobe</span>
+  <span>⚪ Gray = Cingulate Cortex</span>
+  <span>❤️ Red = Hypothalamus</span>
+</div>
+
+<!-- New functional term legend -->
+<div class="legend" style="margin-top:12px;">
+  <span><b>Enlarged</b>: Overemphasized role</span>
+  <span><b>Shrunken</b>: Weak or impaired function</span>
+  <span><b>Overactive</b>: Fires too strongly, compulsive</span>
+  <span><b>Overstimulated</b>: Drives amplified into obsession</span>
+  <span><b>Blunted</b>: Reduced empathy or awareness</span>
+  <span><b>Highlighted</b>: Extra influential in behavior</span>
+</div>
+
+<script>
+/* ---------- Book navigation ---------- */
+const pages = Array.from(document.querySelectorAll('.page'));
+let idx = 0;
+const progress = document.getElementById('progress');
+function showIndex(i){
+  pages.forEach(p=>p.classList.remove('active'));
+  idx = Math.max(0, Math.min(i, pages.length-1));
+  const p = pages[idx];
+  p.classList.add('active');
+  progress.textContent = "Page " + (idx+1) + " / " + pages.length;
+  p.focus();
+}
+document.getElementById('nextBtn').addEventListener('click', ()=>showIndex(idx+1));
+document.getElementById('prevBtn').addEventListener('click', ()=>showIndex(idx-1));
+document.addEventListener('keydown', e=>{ if(e.key==='ArrowRight') showIndex(idx+1); if(e.key==='ArrowLeft') showIndex(idx-1); });
+
+/* ---------- Modal open/close ---------- */
+const modal = document.getElementById('modal');
+const openKey = document.getElementById('hiddenKey');
+const closeBtn = document.getElementById('closeModal');
+function openModal(){ modal.classList.add('show'); modal.setAttribute('aria-hidden','false'); }
+function closeModal(){ modal.classList.remove('show'); modal.setAttribute('aria-hidden','true'); }
+if(openKey){ openKey.addEventListener('click', openModal); openKey.addEventListener('keydown', e=>{ if(e.key==='Enter' || e.key===' ') openModal(); }); }
+closeBtn.addEventListener('click', closeModal);
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeModal(); });
+
+/* ---------- 2D Brain logic ---------- */
+const detail = document.getElementById('detailBox');
+const regions = {
+  "Amygdala": "Enlarged — Joe interprets minor slights as threats. This fuels possessive jealousy and abrupt violence when a relationship feels endangered.",
+  "Prefrontal Cortex": "Shrunken — Weak top-down control. He can plan in the short term but ignores long-term consequences, justifying risky crimes as ‘necessary for love.’",
+  "Hippocampus": "Enlarged — Precise recall of routines, addresses, and secrets lets him tailor lies and manipulate victims while appearing attentive.",
+  "Nucleus Accumbens": "Overactive — The rush from proximity and “saving” someone reinforces stalking; tiny rewards keep the cycle going.",
+  "Temporal Lobe": "Highlighted — Smooth narration and selective storytelling help him charm and rationalize harm while sounding sincere.",
+  "Hypothalamus": "Overstimulated — Drives (sex, safety) blend with obsession; protecting the fantasy feels like survival.",
+  "Cingulate Cortex": "Shrunken — Blunted guilt and selective empathy; compassion is reserved for his idealized partner, not obstacles."
+};
+// click to highlight + describe
+const svg = document.getElementById('brainSVG');
+let lastActive = null;
+svg.querySelectorAll('.region').forEach(el=>{
+  el.addEventListener('click', ()=>{
+    if(lastActive) lastActive.classList.remove('active');
+    el.classList.add('active');
+    lastActive = el;
+    const name = el.id;
+    detail.textContent = (regions[name] ? (name + " — " + regions[name]) : name);
+  });
+});
+</script>
+</body>
+</html>
+
+
